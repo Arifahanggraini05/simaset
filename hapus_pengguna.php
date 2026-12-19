@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -8,28 +10,23 @@ if (!$id) {
     exit;
 }
 
-$stmtCheck = $conn->prepare("SELECT id_pengguna FROM pengguna WHERE id_pengguna = ? LIMIT 1");
-$stmtCheck->bind_param("i", $id);
-$stmtCheck->execute();
-$stmtCheck->store_result();
+$penggunaModel = new Pengguna($conn);
 
-if ($stmtCheck->num_rows === 0) {
-    $stmtCheck->close();
-    set_flash('error', 'Data Tidak Ditemukan', 'Data pengguna tidak ditemukan.');
-    header('Location: index.php');
-    exit;
-}
-$stmtCheck->close();
+try {
+    if (!$penggunaModel->cariId((int) $id)) {
+        set_flash('error', 'Data Tidak Ditemukan', 'Data pengguna tidak ditemukan.');
+        header('Location: index.php');
+        exit;
+    }
 
-$stmtDel = $conn->prepare("DELETE FROM pengguna WHERE id_pengguna = ?");
-$stmtDel->bind_param("i", $id);
-
-if ($stmtDel->execute()) {
-    $stmtDel->close();
-    set_flash('success', 'Sukses Hapus', 'Data pengguna berhasil dihapus.');
-} else {
-    $stmtDel->close();
-    set_flash('error', 'Gagal Hapus', 'Terjadi kesalahan saat menghapus data pengguna.');
+    if ($penggunaModel->hapus((int) $id)) {
+        set_flash('success', 'Sukses Hapus', 'Data pengguna berhasil dihapus.');
+    } else {
+        set_flash('error', 'Gagal Hapus', 'Terjadi kesalahan saat menghapus data pengguna.');
+    }
+} catch (Throwable $e) {
+    error_log('[SIMASET hapus_pengguna.php] ' . $e->getMessage());
+    set_flash('error', 'Kesalahan Sistem', 'Gagal menghapus data pengguna.');
 }
 
 header('Location: index.php');

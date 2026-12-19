@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -8,12 +10,16 @@ if (!$id) {
     exit;
 }
 
-$stmtGet = $conn->prepare("SELECT id_produk, nama_produk, harga, stok FROM produk WHERE id_produk = ? LIMIT 1");
-$stmtGet->bind_param("i", $id);
-$stmtGet->execute();
-$resGet = $stmtGet->get_result();
-$produk = $resGet->fetch_assoc();
-$stmtGet->close();
+$produkModel = new Produk($conn);
+
+try {
+    $produk = $produkModel->cariId((int) $id);
+} catch (Throwable $e) {
+    error_log('[SIMASET ubah_produk.php] ' . $e->getMessage());
+    set_flash('error', 'Kesalahan Sistem', 'Gagal memuat data produk.');
+    header('Location: index.php');
+    exit;
+}
 
 if (!$produk) {
     set_flash('error', 'Data Tidak Ditemukan', 'Data produk dengan ID tersebut tidak ditemukan.');
@@ -22,14 +28,14 @@ if (!$produk) {
 }
 
 $errors     = [];
-$namaProduk = $produk['nama_produk'];
-$hargaRaw   = (string)$produk['harga'];
-$stokRaw    = (string)$produk['stok'];
+$namaProduk = (string) $produk['nama_produk'];
+$hargaRaw   = (string) $produk['harga'];
+$stokRaw    = (string) $produk['stok'];
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $namaProduk = clean_text($_POST['nama_produk'] ?? '');
-    $hargaRaw   = trim($_POST['harga'] ?? '');
-    $stokRaw    = trim($_POST['stok'] ?? '');
+    $namaProduk = clean_text((string) ($_POST['nama_produk'] ?? ''));
+    $hargaRaw   = trim((string) ($_POST['harga'] ?? ''));
+    $stokRaw    = trim((string) ($_POST['stok'] ?? ''));
 
     if ($namaProduk === '') {
         $errors[] = 'Nama produk wajib diisi.';
@@ -39,31 +45,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($hargaRaw === '' || filter_var($hargaRaw, FILTER_VALIDATE_INT) === false) {
         $errors[] = 'Harga harus berupa angka bulat yang valid.';
-    } elseif ((int)$hargaRaw < 0) {
+    } elseif ((int) $hargaRaw < 0) {
         $errors[] = 'Harga tidak boleh negatif.';
     }
 
     if ($stokRaw === '' || filter_var($stokRaw, FILTER_VALIDATE_INT) === false) {
         $errors[] = 'Stok harus berupa angka bulat yang valid.';
-    } elseif ((int)$stokRaw < 0) {
+    } elseif ((int) $stokRaw < 0) {
         $errors[] = 'Stok harus bernilai 0 atau lebih (>= 0).';
     }
 
     if (empty($errors)) {
-        $harga = (int)$hargaRaw;
-        $stok  = (int)$stokRaw;
-
-        $stmtUpd = $conn->prepare("UPDATE produk SET nama_produk = ?, harga = ?, stok = ? WHERE id_produk = ?");
-        $stmtUpd->bind_param("siii", $namaProduk, $harga, $stok, $id);
-
-        if ($stmtUpd->execute()) {
-            $stmtUpd->close();
-            set_flash('success', 'Berhasil', 'Data produk berhasil diperbarui.');
-            header('Location: index.php');
-            exit;
-        } else {
+        try {
+            if ($produkModel->ubah((int) $id, $namaProduk, (int) $hargaRaw, (int) $stokRaw)) {
+                set_flash('success', 'Berhasil', 'Data produk berhasil diperbarui.');
+                header('Location: index.php');
+                exit;
+            }
             $errors[] = 'Gagal memperbarui data produk.';
-            $stmtUpd->close();
+        } catch (Throwable $e) {
+            error_log('[SIMASET ubah_produk.php] ' . $e->getMessage());
+            $errors[] = 'Terjadi kesalahan saat memperbarui data produk.';
         }
     }
 }
@@ -76,14 +78,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Ubah Produk - SIMASET</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>body { background-color: #F7F4D5; }</style>
 </head>
-<body class="bg-light">
+<body>
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-6">
             <div class="card shadow-sm">
                 <div class="card-header bg-white py-3">
-                    <h5 class="mb-0 fw-semibold">Ubah Produk #<?= (int)$id ?></h5>
+                    <h5 class="mb-0 fw-semibold">Ubah Produk #<?= (int) $id ?></h5>
                 </div>
                 <div class="card-body">
                     <form method="POST" action="" novalidate>
@@ -112,7 +115,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <?php if (!empty($errors)): ?>
 <script>

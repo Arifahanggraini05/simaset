@@ -1,13 +1,16 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
+$penggunaModel = new Pengguna($conn);
 $errors = [];
 $nama   = '';
 $email  = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nama  = clean_text($_POST['nama'] ?? '');
-    $email = clean_text($_POST['email'] ?? '');
+    $nama  = clean_text((string) ($_POST['nama'] ?? ''));
+    $email = clean_text((string) ($_POST['email'] ?? ''));
 
     if ($nama === '') {
         $errors[] = 'Nama wajib diisi.';
@@ -24,29 +27,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
 
     if (empty($errors)) {
-        $checkStmt = $conn->prepare("SELECT id_pengguna FROM pengguna WHERE email = ? LIMIT 1");
-        $checkStmt->bind_param("s", $email);
-        $checkStmt->execute();
-        $checkStmt->store_result();
-
-        if ($checkStmt->num_rows > 0) {
-            $errors[] = 'Email sudah terdaftar.';
-        }
-        $checkStmt->close();
-    }
-
-    if (empty($errors)) {
-        $stmt = $conn->prepare("INSERT INTO pengguna (nama, email) VALUES (?, ?)");
-        $stmt->bind_param("ss", $nama, $email);
-
-        if ($stmt->execute()) {
-            $stmt->close();
-            set_flash('success', 'Berhasil', 'Data pengguna berhasil ditambahkan.');
-            header('Location: index.php');
-            exit;
-        } else {
-            $errors[] = 'Gagal menyimpan data pengguna.';
-            $stmt->close();
+        try {
+            if ($penggunaModel->emailTerdaftar($email)) {
+                $errors[] = 'Email sudah terdaftar.';
+            } elseif ($penggunaModel->tambah($nama, $email)) {
+                set_flash('success', 'Berhasil', 'Data pengguna berhasil ditambahkan.');
+                header('Location: index.php');
+                exit;
+            } else {
+                $errors[] = 'Gagal menyimpan data pengguna.';
+            }
+        } catch (Throwable $e) {
+            error_log('[SIMASET tambah_pengguna.php] ' . $e->getMessage());
+            $errors[] = 'Terjadi kesalahan saat menyimpan data.';
         }
     }
 }
@@ -59,8 +52,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Tambah Pengguna - SIMASET</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>body { background-color: #F7F4D5; }</style>
 </head>
-<body class="bg-light">
+<body>
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-6">
@@ -90,7 +84,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <?php if (!empty($errors)): ?>
 <script>

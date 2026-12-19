@@ -1,4 +1,6 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
 $id = filter_input(INPUT_GET, 'id', FILTER_VALIDATE_INT, ['options' => ['min_range' => 1]]);
@@ -8,28 +10,23 @@ if (!$id) {
     exit;
 }
 
-$stmtCheck = $conn->prepare("SELECT id_produk FROM produk WHERE id_produk = ? LIMIT 1");
-$stmtCheck->bind_param("i", $id);
-$stmtCheck->execute();
-$stmtCheck->store_result();
+$produkModel = new Produk($conn);
 
-if ($stmtCheck->num_rows === 0) {
-    $stmtCheck->close();
-    set_flash('error', 'Data Tidak Ditemukan', 'Data produk tidak ditemukan.');
-    header('Location: index.php');
-    exit;
-}
-$stmtCheck->close();
+try {
+    if (!$produkModel->cariId((int) $id)) {
+        set_flash('error', 'Data Tidak Ditemukan', 'Data produk tidak ditemukan.');
+        header('Location: index.php');
+        exit;
+    }
 
-$stmtDel = $conn->prepare("DELETE FROM produk WHERE id_produk = ?");
-$stmtDel->bind_param("i", $id);
-
-if ($stmtDel->execute()) {
-    $stmtDel->close();
-    set_flash('success', 'Sukses Hapus', 'Data produk berhasil dihapus.');
-} else {
-    $stmtDel->close();
-    set_flash('error', 'Gagal Hapus', 'Terjadi kesalahan saat menghapus data produk.');
+    if ($produkModel->hapus((int) $id)) {
+        set_flash('success', 'Sukses Hapus', 'Data produk berhasil dihapus.');
+    } else {
+        set_flash('error', 'Gagal Hapus', 'Terjadi kesalahan saat menghapus data produk.');
+    }
+} catch (Throwable $e) {
+    error_log('[SIMASET hapus_produk.php] ' . $e->getMessage());
+    set_flash('error', 'Kesalahan Sistem', 'Gagal menghapus data produk.');
 }
 
 header('Location: index.php');

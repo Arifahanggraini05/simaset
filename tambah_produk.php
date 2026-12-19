@@ -1,15 +1,18 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
+$produkModel = new Produk($conn);
 $errors     = [];
 $namaProduk = '';
 $hargaRaw   = '';
 $stokRaw    = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $namaProduk = clean_text($_POST['nama_produk'] ?? '');
-    $hargaRaw   = trim($_POST['harga'] ?? '');
-    $stokRaw    = trim($_POST['stok'] ?? '');
+    $namaProduk = clean_text((string) ($_POST['nama_produk'] ?? ''));
+    $hargaRaw   = trim((string) ($_POST['harga'] ?? ''));
+    $stokRaw    = trim((string) ($_POST['stok'] ?? ''));
 
     if ($namaProduk === '') {
         $errors[] = 'Nama produk wajib diisi.';
@@ -19,31 +22,27 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
     if ($hargaRaw === '' || filter_var($hargaRaw, FILTER_VALIDATE_INT) === false) {
         $errors[] = 'Harga harus berupa angka bulat yang valid.';
-    } elseif ((int)$hargaRaw < 0) {
+    } elseif ((int) $hargaRaw < 0) {
         $errors[] = 'Harga tidak boleh negatif.';
     }
 
     if ($stokRaw === '' || filter_var($stokRaw, FILTER_VALIDATE_INT) === false) {
         $errors[] = 'Stok harus berupa angka bulat yang valid.';
-    } elseif ((int)$stokRaw < 0) {
+    } elseif ((int) $stokRaw < 0) {
         $errors[] = 'Stok harus bernilai 0 atau lebih (>= 0).';
     }
 
     if (empty($errors)) {
-        $harga = (int)$hargaRaw;
-        $stok  = (int)$stokRaw;
-
-        $stmt = $conn->prepare("INSERT INTO produk (nama_produk, harga, stok) VALUES (?, ?, ?)");
-        $stmt->bind_param("sii", $namaProduk, $harga, $stok);
-
-        if ($stmt->execute()) {
-            $stmt->close();
-            set_flash('success', 'Berhasil', 'Data produk berhasil ditambahkan.');
-            header('Location: index.php');
-            exit;
-        } else {
+        try {
+            if ($produkModel->tambah($namaProduk, (int) $hargaRaw, (int) $stokRaw)) {
+                set_flash('success', 'Berhasil', 'Data produk berhasil ditambahkan.');
+                header('Location: index.php');
+                exit;
+            }
             $errors[] = 'Gagal menyimpan data produk.';
-            $stmt->close();
+        } catch (Throwable $e) {
+            error_log('[SIMASET tambah_produk.php] ' . $e->getMessage());
+            $errors[] = 'Terjadi kesalahan saat menyimpan data produk.';
         }
     }
 }
@@ -56,8 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     <title>Tambah Produk - SIMASET</title>
     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11"></script>
+    <style>body { background-color: #F7F4D5; }</style>
 </head>
-<body class="bg-light">
+<body>
 <div class="container py-5">
     <div class="row justify-content-center">
         <div class="col-md-6">
@@ -92,7 +92,6 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
     </div>
 </div>
-
 <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 <?php if (!empty($errors)): ?>
 <script>

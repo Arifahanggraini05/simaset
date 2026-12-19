@@ -1,26 +1,27 @@
 <?php
+declare(strict_types=1);
+
 require_once __DIR__ . '/koneksi.php';
 
 $flash = get_flash();
-
 $penggunaList = [];
-$stmtUsers = $conn->prepare("SELECT id_pengguna, nama, email FROM pengguna ORDER BY id_pengguna ASC");
-if ($stmtUsers && $stmtUsers->execute()) {
-    $resUsers = $stmtUsers->get_result();
-    while ($row = $resUsers->fetch_assoc()) {
-        $penggunaList[] = $row;
-    }
-    $stmtUsers->close();
-}
+$produkList   = [];
 
-$produkList = [];
-$stmtProducts = $conn->prepare("SELECT id_produk, nama_produk, harga, stok FROM produk ORDER BY id_produk ASC");
-if ($stmtProducts && $stmtProducts->execute()) {
-    $resProducts = $stmtProducts->get_result();
-    while ($row = $resProducts->fetch_assoc()) {
-        $produkList[] = $row;
+try {
+    $penggunaModel = new Pengguna($conn);
+    $produkModel   = new Produk($conn);
+
+    $penggunaList = $penggunaModel->semua();
+    $produkList   = $produkModel->semua();
+} catch (Throwable $e) {
+    error_log('[SIMASET index.php] ' . $e->getMessage());
+    if (!$flash) {
+        $flash = [
+            'icon'  => 'error',
+            'title' => 'Kesalahan Sistem',
+            'text'  => 'Gagal memuat data dari basis data.',
+        ];
     }
-    $stmtProducts->close();
 }
 ?>
 <!DOCTYPE html>
@@ -36,14 +37,15 @@ if ($stmtProducts && $stmtProducts->execute()) {
             background-color: #F7F4D5;
         }
         .navbar-simaset {
-            background-color: #0A3323;
+            background-color: #0A3323 !important;
         }
     </style>
 </head>
 <body>
-<nav class="navbar navbar-expand-lg navbar-dark bg-dark mb-4">
+<nav class="navbar navbar-expand-lg navbar-dark navbar-simaset mb-4">
     <div class="container">
-        <a class="navbar-brand fw-bold simaset-brand" href="index.php">SIMASET</a>
+        <a class="navbar-brand fw-bold" href="index.php">SIMASET</a>
+        <span class="navbar-text text-light small"></span>
     </div>
 </nav>
 
@@ -73,16 +75,16 @@ if ($stmtProducts && $stmtProducts->execute()) {
                         <?php else: ?>
                             <?php foreach ($penggunaList as $u): ?>
                                 <tr>
-                                    <td><?= (int)$u['id_pengguna'] ?></td>
-                                    <td><?= htmlspecialchars($u['nama'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td><?= htmlspecialchars($u['email'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= (int) $u['id_pengguna'] ?></td>
+                                    <td><?= htmlspecialchars((string) $u['nama'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td><?= htmlspecialchars((string) $u['email'], ENT_QUOTES, 'UTF-8') ?></td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <a href="ubah_pengguna.php?id=<?= (int)$u['id_pengguna'] ?>" class="btn btn-warning btn-sm">Edit</a>
+                                            <a href="ubah_pengguna.php?id=<?= (int) $u['id_pengguna'] ?>" class="btn btn-warning btn-sm">Edit</a>
                                             <button type="button"
                                                     class="btn btn-danger btn-sm btn-hapus"
-                                                    data-url="hapus_pengguna.php?id=<?= (int)$u['id_pengguna'] ?>"
-                                                    data-label="<?= htmlspecialchars($u['nama'], ENT_QUOTES, 'UTF-8') ?>">
+                                                    data-url="hapus_pengguna.php?id=<?= (int) $u['id_pengguna'] ?>"
+                                                    data-label="<?= htmlspecialchars((string) $u['nama'], ENT_QUOTES, 'UTF-8') ?>">
                                                 Hapus
                                             </button>
                                         </div>
@@ -97,42 +99,21 @@ if ($stmtProducts && $stmtProducts->execute()) {
     </div>
 
     <!-- Tabel Produk -->
-    <div class="card shadow-sm">
-        <div class="card-header bg-white d-flex flex-wrap justify-content-between align-items-center gap-2 py-3">
-            <h5 class="mb-0 fw-semibold">Data Produk</h5>
-            <a href="tambah_produk.php" class="btn btn-success btn-sm">+ Tambah Produk</a>
-        </div>
-        <div class="card-body">
-            <div class="table-responsive">
-                <table class="table table-bordered table-hover align-middle mb-0">
-                    <thead class="table-light">
-                        <tr>
-                            <th style="width: 80px;">ID</th>
-                            <th>Nama Produk</th>
-                            <th>Harga</th>
-                            <th>Stok</th>
-                            <th style="width: 170px;" class="text-center">Aksi</th>
-                        </tr>
-                    </thead>
-                    <tbody>
-                        <?php if (empty($produkList)): ?>
-                            <tr>
-                                <td colspan="5" class="text-center text-muted py-4">Tidak ada data...</td>
-                            </tr>
+     
                         <?php else: ?>
                             <?php foreach ($produkList as $p): ?>
                                 <tr>
-                                    <td><?= (int)$p['id_produk'] ?></td>
-                                    <td><?= htmlspecialchars($p['nama_produk'], ENT_QUOTES, 'UTF-8') ?></td>
-                                    <td>Rp <?= number_format((int)$p['harga'], 0, ',', '.') ?></td>
-                                    <td><?= (int)$p['stok'] ?></td>
+                                    <td><?= (int) $p['id_produk'] ?></td>
+                                    <td><?= htmlspecialchars((string) $p['nama_produk'], ENT_QUOTES, 'UTF-8') ?></td>
+                                    <td>Rp <?= number_format((int) $p['harga'], 0, ',', '.') ?></td>
+                                    <td><?= (int) $p['stok'] ?></td>
                                     <td class="text-center">
                                         <div class="d-flex justify-content-center gap-1">
-                                            <a href="ubah_produk.php?id=<?= (int)$p['id_produk'] ?>" class="btn btn-warning btn-sm">Edit</a>
+                                            <a href="ubah_produk.php?id=<?= (int) $p['id_produk'] ?>" class="btn btn-warning btn-sm">Edit</a>
                                             <button type="button"
                                                     class="btn btn-danger btn-sm btn-hapus"
-                                                    data-url="hapus_produk.php?id=<?= (int)$p['id_produk'] ?>"
-                                                    data-label="<?= htmlspecialchars($p['nama_produk'], ENT_QUOTES, 'UTF-8') ?>">
+                                                    data-url="hapus_produk.php?id=<?= (int) $p['id_produk'] ?>"
+                                                    data-label="<?= htmlspecialchars((string) $p['nama_produk'], ENT_QUOTES, 'UTF-8') ?>">
                                                 Hapus
                                             </button>
                                         </div>
